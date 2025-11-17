@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live2D 参数控制 Pro 版 - Haru 模型</title>
+    <!-- 加载 Live2D Cubism 4 SDK -->
+    <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #ffffff;
+            color: #333;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .layout {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+        }
+
+        /* 左侧展示区 */
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f8f9fa;
+            border-right: 2px solid #e0e0e0;
+        }
+
+        .header {
+            padding: 20px 30px;
+            background: #ffffff;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .header h1 {
+            font-size: 1.8em;
+            color: #333;
+            margin: 0;
+        }
+
+        .preview-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            position: relative;
+        }
+
+        #live2d-canvas {
+            max-width: 100%;
+            max-height: 100%;
+            display: block;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 18px;
+            color: #666;
+        }
+
+        .status {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 30px;
+            border-radius: 25px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e0e0e0;
+        }
+
+        .status > div:first-child {
+            color: #333;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        /* 右侧操作区 */
+        .right-panel {
+            width: 420px;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+            overflow-y: auto;
+        }
+
+        .controls-wrapper {
+            padding: 20px;
+        }
+
+        .param-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .param-group {
+            background: #f8f9fa;
+            padding: 18px;
+            border-radius: 10px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .param-group h3 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 1.1em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .slider-control {
+            margin: 12px 0;
+        }
+
+        .slider-control label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .slider-control label span:first-child {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .slider-control label span:last-child {
+            color: #667eea;
+            font-weight: 600;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        .slider-control input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(102, 126, 234, 0.4);
+            transition: all 0.2s;
+        }
+
+        .slider-control input[type="range"]::-webkit-slider-thumb:hover {
+            background: #5a6fd8;
+            transform: scale(1.1);
+        }
+
+        .slider-control input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 6px rgba(102, 126, 234, 0.4);
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        button {
+            padding: 10px 16px;
+            background: #667eea;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #5a6fd8;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.playing {
+            background: #10b981;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        button.secondary {
+            background: #f3f4f6;
+            color: #333;
+        }
+
+        button.secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .info-highlight {
+            background: #eff6ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .divider {
+            height: 1px;
+            background: #e0e0e0;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <!-- 左侧展示区 -->
+        <div class="left-panel">
+            <div class="header">
+                <h1>🎨 Live2D 参数控制 Pro 版 - 通用测试</h1>
+            </div>
+            <div class="preview-area">
+                <div id="loading" class="loading">加载模型中...</div>
+                <canvas id="live2d-canvas" style="display: none;"></canvas>
+
+                <div class="status" id="status" style="display: none;">
+                    <div>当前动作: <span id="current-motion">无</span></div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧操作区 -->
+        <div class="right-panel">
+            <div class="controls-wrapper">
+        <div class="param-controls">
+            <div class="param-group">
+                <h3>👤 头部参数</h3>
+                <div class="slider-control">
+                    <label>
+                        <span>左右转动 (Angle Y)</span>
+                        <span id="param-angle-y-value">0°</span>
+                    </label>
+                    <input type="range" id="param-angle-y" min="-30" max="30" value="0" step="1">
+                </div>
+                <div class="slider-control">
+                    <label>
+                        <span>前后点头 (Angle Z)</span>
+                        <span id="param-angle-z-value">0°</span>
+                    </label>
+                    <input type="range" id="param-angle-z" min="-30" max="30" value="0" step="1">
+                </div>
+                <div class="slider-control">
+                    <label>
+                        <span>左右倾斜 (Angle X)</span>
+                        <span id="param-angle-x-value">0°</span>
+                    </label>
+                    <input type="range" id="param-angle-x" min="-30" max="30" value="0" step="1">
+                </div>
+            </div>
+
+            <div class="param-group">
+                <h3>👀 眼睛参数</h3>
+                <div class="slider-control">
+                    <label>
+                        <span>眼球左右 (Eye Ball X)</span>
+                        <span id="param-eye-x-value">0</span>
+                    </label>
+                    <input type="range" id="param-eye-x" min="-1" max="1" value="0" step="0.1">
+                </div>
+                <div class="slider-control">
+                    <label>
+                        <span>眼球上下 (Eye Ball Y)</span>
+                        <span id="param-eye-y-value">0</span>
+                    </label>
+                    <input type="range" id="param-eye-y" min="-1" max="1" value="0" step="0.1">
+                </div>
+                <div class="slider-control">
+                    <label>
+                        <span>左眼开合</span>
+                        <span id="param-eye-l-value">100%</span>
+                    </label>
+                    <input type="range" id="param-eye-l" min="0" max="1" value="1" step="0.05">
+                </div>
+                <div class="slider-control">
+                    <label>
+                        <span>右眼开合</span>
+                        <span id="param-eye-r-value">100%</span>
+                    </label>
+                    <input type="range" id="param-eye-r" min="0" max="1" value="1" step="0.05">
+                </div>
+            </div>
+
+            <div class="param-group">
+                <h3>💬 嘴部参数</h3>
+                <div class="slider-control">
+                    <label>
+                        <span>嘴巴开合</span>
+                        <span id="param-mouth-value">0%</span>
+                    </label>
+                    <input type="range" id="param-mouth" min="0" max="1" value="0" step="0.05">
+                </div>
+                <div class="slider-control">
+                    <label>
+                        <span>嘴型形状</span>
+                        <span id="param-mouth-form-value">0</span>
+                    </label>
+                    <input type="range" id="param-mouth-form" min="0" max="1" value="0" step="0.1">
+                </div>
+            </div>
+
+            <div class="param-group">
+                <h3>🏃 身体参数</h3>
+                <div class="slider-control">
+                    <label>
+                        <span>身体角度 Y</span>
+                        <span id="param-body-y-value">0°</span>
+                    </label>
+                    <input type="range" id="param-body-y" min="-10" max="10" value="0" step="1">
+                </div>
+            </div>
+        </div>
+
+                <!-- 预设动作 -->
+                <div class="param-group">
+                    <h3>🎬 模型自带动作 (共26个)</h3>
+                    <p style="font-size: 12px; color: #666; margin-bottom: 10px;">点击按钮测试模型自带的动作</p>
+                    <div id="motion-buttons" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px;">
+                        <!-- 动作按钮将通过 JS 动态生成 -->
+                    </div>
+                    <div class="button-group">
+                        <button onclick="stopMotion()" class="secondary" style="width: 100%;">⏹️ 停止动作</button>
+                    </div>
+                </div>
+
+                <!-- 系统控制 -->
+                <div class="param-group">
+                    <h3>⚙️ 系统控制</h3>
+                    <div class="button-group">
+                        <button onclick="resetAllParams()" class="secondary">重置参数</button>
+                        <button onclick="toggleAutoBlink()" id="blink-toggle" class="secondary">自动眨眼</button>
+                        <button onclick="exportParams()" class="secondary">导出参数</button>
+                        <button onclick="testAllParams()" style="background: #f59e0b;">🧪 测试所有参数</button>
+                    </div>
+                </div>
+
+                <div class="divider"></div>
+
+                <!-- 使用说明 -->
+                <div class="info-highlight">
+                    <strong>✨ param_ctrl_pro_zh 参数控制系统 - 通用版</strong><br>
+                    测试参数控制在不同模型间的通用性<br>
+                    使用标准 Cubism 4 参数命名<br>
+                    支持所有符合标准的 Live2D 模型
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./param-control.js"></script>
+</body>
+</html>
+
